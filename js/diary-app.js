@@ -64,6 +64,7 @@
   };
 
   function render() {
+    $('[data-user-entry]').forEach(x => x.remove());
     const moments = entries.filter(e => e.type === 'moment').slice().reverse();
     const diaries = entries.filter(e => e.type === 'diary').slice().reverse();
     moments.forEach(e => {
@@ -76,6 +77,7 @@
     });
     diaries.forEach(e => {
       const card = document.createElement('article');
+      card.dataset.userEntry = '1';
       card.innerHTML = (e.images && e.images[0] ? '<img class="diary-cover" src="' + e.images[0].src + '" style="object-position:center ' + e.images[0].position + '%" alt="">' : '<div class="cover winter">新写下的故事</div>') +
         '<small>' + esc(e.date) + ' · 我的日记</small><h3>' + esc(e.title) + '</h3><p>' + esc(e.body.slice(0,100)) + '</p>';
       $('#diaryList').prepend(card);
