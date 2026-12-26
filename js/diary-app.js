@@ -26,6 +26,7 @@
     });
   }
   function openEditor(nextType) {
+    if ($('#editor').open) { type = nextType; $('#titleWrap').hidden = type === 'moment'; $('#formTitle').textContent = type === 'diary' ? '写下一篇日记' : '分享一条日常'; $('.switch button').forEach(b => b.classList.toggle('chosen', b.dataset.type === type)); return; }
     type = nextType; staged = []; $('#staging').innerHTML = '';
     $('#titleWrap').hidden = type === 'moment';
     $('#formTitle').textContent = type === 'diary' ? '写下一篇日记' : '分享一条日常';
@@ -59,14 +60,14 @@
     const body = $('#body').value.trim(), title = $('#title').value.trim();
     if (!body || (type === 'diary' && !title)) return;
     entries.push({type,title,body,date:today(),images:staged});
-    try { persist(); } catch { alert('浏览器本地存储空间不足。请减少图片数量或图片大小后重试。'); return; }
+    try { persist(); } catch { entries.pop(); alert('浏览器本地存储空间不足。请减少图片数量或图片大小后重试。'); return; }
     $('#editor').close(); render();
   };
 
   function render() {
-    $('[data-user-entry]').forEach(x => x.remove());
-    const moments = entries.filter(e => e.type === 'moment').slice().reverse();
-    const diaries = entries.filter(e => e.type === 'diary').slice().reverse();
+    $$('[data-user-entry]').forEach(x => x.remove());
+    const moments = entries.filter(e => e.type === 'moment').slice();
+    const diaries = entries.filter(e => e.type === 'diary').slice();
     moments.forEach(e => {
       const card = document.createElement('article');
       card.dataset.userEntry = '1';
@@ -82,9 +83,9 @@
         '<small>' + esc(e.date) + ' · 我的日记</small><h3>' + esc(e.title) + '</h3><p>' + esc(e.body.slice(0,100)) + '</p>';
       $('#diaryList').prepend(card);
     });
-    $('#diaryCount').textContent = String(4 + diaries.length).padStart(2,'0');
-    $('#momentCount').textContent = String(6 + moments.length).padStart(2,'0');
-    $('#photoCount').textContent = String(12 + vault.length + entries.reduce((n,e) => n + (e.images || []).length,0)).padStart(2,'0');
+    $('#diaryCount').textContent = String(diaries.length + $('#diaryList article:not([data-user-entry])').length).padStart(2,'0');
+    $('#momentCount').textContent = String(moments.length + $('#momentList article:not([data-user-entry])').length).padStart(2,'0');
+    $('#photoCount').textContent = String(vault.length + entries.reduce((n,e) => n + (e.images || []).length,0)).padStart(2,'0');
     renderVault(); renderWall();
   }
   function allPhotos() {
@@ -93,14 +94,15 @@
   function renderVault() {
     const photos = allPhotos();
     $('#vaultGrid').innerHTML = photos.length ? photos.map(x =>
-      '<div class="vault-item"><img src="' + x.src + '" style="object-position:center ' + (x.position || 50) + '%" alt=""><small>' + x.source + '</small></div>'
+      '<div class="vault-item"><img src="' + x.src + '" style="object-position:center ' + (x.position ?? 50) + '%" alt=""><small>' + x.source + '</small></div>'
     ).join('') : '<p>仓库暂时还是空的。</p>';
   }
-  function renderWall() {
+  function renderWall(random = false) {
     const photos = allPhotos();
+    if (random) for (let i=photos.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [photos[i],photos[j]]=[photos[j],photos[i]]; }
     if (!photos.length) return;
-    $('#wall').innerHTML = photos.slice(-5).reverse().map((x,i) =>
-      '<div class="tile"><img src="' + x.src + '" style="object-position:center ' + (x.position || 50) + '%" alt=""><span>' + (x.source || '生活切片') + '</span></div>'
+    $('#wall').innerHTML = (random ? photos.slice(0,5) : photos.slice(-5).reverse()).map((x,i) =>
+      '<div class="tile"><img src="' + x.src + '" style="object-position:center ' + (x.position ?? 50) + '%" alt=""><span>' + (x.source || '生活切片') + '</span></div>'
     ).join('');
   }
   $('#openVault').onclick = () => { $('#vault').showModal(); renderVault(); };
@@ -111,7 +113,8 @@
     e.target.value = '';
   };
   $('#shuffle').onclick = () => {
-    const tiles = $$('#wall .tile');
+    if (allPhotos().length) { renderWall(true); return; }
+    const tiles = $('#wall .tile');
     tiles.sort(() => Math.random() - .5).forEach(x => $('#wall').append(x));
   };
   $('#filters').onclick = e => {
